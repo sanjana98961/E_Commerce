@@ -1,36 +1,58 @@
-import React, { useState } from "react";
-import {login} from "../Redux/ApiCallsLogin"
+import React, { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { login } from "../Redux/ApiCallsLogin"
+import { clearAuthError } from "../Redux/Useredux";
+import AuthShell from "../components/AuthShell";
+import { Field, Spinner } from "../components/ui";
+import { toast } from "../components/Toast";
+import { fullName } from "../utils/format";
 
 const Login = () => {
-  const [userName,setUserName]=useState("")
-  const [password,setPassword]=useState("")
+  const [identifier, setIdentifier] = useState("")
+  const [password, setPassword] = useState("")
+  const [errors, setErrors] = useState({})
   const dispatch = useDispatch()
-  const {isFetching,error} = useSelector((state)=>state.user)
+  const location = useLocation()
+  const { isFetching, error } = useSelector((state) => state.user)
 
-  const cart = useSelector((state) => state.cart);
-  console.log({cart});
-  console.log({isFetching})
+  useEffect(() => { dispatch(clearAuthError()) }, [dispatch])
 
-  const handleLoginClick=(e)=>{
+  const handleLoginClick = async (e) => {
     e.preventDefault()
-    login(dispatch,{userName,password})
+    const next = {
+      identifier: identifier.trim() ? null : "Enter your email or username",
+      password: password ? null : "Enter your password",
+    }
+    setErrors(next)
+    if (next.identifier || next.password) return
+
+    const result = await login(dispatch, { identifier: identifier.trim(), password })
+    // On success GuestOnly redirects to where the user was going.
+    if (result.ok) toast.success(`Welcome back, ${fullName(result.user)}!`)
   }
 
   return (
-    <div className="w-screen h-screen bg-gradient-to-t from-white via-white to-white bg-opacity-50 flex items-center justify-center bg-cover bg-center" style={{ backgroundImage: "url('https://images.pexels.com/photos/6984650/pexels-photo-6984650.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940')" }}>
-      <div className="border rounded-2xl p-5 bg-white sm:w-1/3">
-        <h1 className="text-2xl font-medium">SIGN IN</h1>
-        <form className="flex flex-col">
-          <input onChange={(e)=>{setUserName(e.target.value)}} className="flex-1 min-w-40 my-2 p-2 border-2 border-black rounded-md" type="text" placeholder="username" />
-          <input onChange={(e)=>{setPassword(e.target.value)}} className="flex-1 min-w-40 my-2 p-2 border-2 border-black rounded-md" type="password" placeholder="password" />
-          <button onClick={handleLoginClick} disabled={isFetching}  className={`flex-1 min-w-40 py-3 px-5 bg-teal-500 text-white mb-2 ${isFetching ? 'cursor-not-allowed bg-slate-600 text-sm' : 'cursor-pointer'}`}>LOGIN</button>
-          {error && <span className="text-red-500">Something went wrong</span>}
-          <a className="my-1 text-xs underline cursor-pointer">DO NOT YOU REMEMBER THE PASSWORD?</a>
-          <a className="my-1 text-xs underline cursor-pointer">CREATE A NEW ACCOUNT</a>
-        </form>
-      </div>
-    </div>
+    <AuthShell title="Sign in" subtitle="Welcome back! Sign in to your account."
+      image="https://images.pexels.com/photos/6984650/pexels-photo-6984650.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940">
+      <form className="space-y-4" onSubmit={handleLoginClick} noValidate>
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        <Field label="Email or username" htmlFor="identifier" error={errors.identifier}>
+          <input id="identifier" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)}
+            className={`input ${errors.identifier ? "input-error" : ""}`} type="text" autoFocus />
+        </Field>
+        <Field label="Password" htmlFor="password" error={errors.password}>
+          <input id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
+            className={`input ${errors.password ? "input-error" : ""}`} type="password" />
+        </Field>
+        <button type="submit" disabled={isFetching} className="btn-primary w-full py-3">
+          {isFetching && <Spinner className="h-4 w-4" />} {isFetching ? "Signing in..." : "Sign in"}
+        </button>
+        <p className="text-center text-sm text-gray-600">
+          New here? <Link to="/register" state={location.state} className="link">Create an account</Link>
+        </p>
+      </form>
+    </AuthShell>
   );
 };
 

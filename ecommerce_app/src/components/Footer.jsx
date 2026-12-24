@@ -1,55 +1,56 @@
-import { Facebook, Instagram, LinkedIn, MailOutline, Phone, Room, Twitter } from '@mui/icons-material'
+import { MailOutline, Phone } from '@mui/icons-material'
 import React from 'react'
+import { Link } from 'react-router-dom'
+import { STORE_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '../config'
+import { useCategories } from '../hooks/useStoreData'
 
 const Footer = () => {
+  const { data: categories } = useCategories()
+  const linkCls = 'text-sm text-gray-600 hover:text-teal-700'
+
   return (
-    <div id='Container' className='flex flex-col sm:flex-row'>
-        <div id='Left' className='flex flex-1 flex-col p-5 mb-5 sm:mb-0'>
-            <span id='Logo' className='text-[25px] font-bold'> ECommerce Site</span>
-            <p id='Desc' className='my-5 text-sm sm:text-base'>
-                There are many variations of passages of Lorem Ipsum available, but the majority have suffered alteration in some form, by injected humour, or randomised words which don’t look even slightly believable.
-            </p>
-            <div id='Social' className='flex items-center'>
-                <div id='Facebook' className='w-10 h-10 rounded-[30%] flex justify-center bg-gray-300 items-center mr-5'>
-                    <Facebook />
-                </div>
-                <div id='Twitter' className='w-10 h-10 rounded-[30%] flex justify-center bg-gray-300 items-center mr-5'>
-                    <Twitter />
-                </div>
-                <div id='Instagram' className='w-10 h-10 rounded-[30%] flex justify-center bg-gray-300 items-center mr-5'>
-                    <Instagram />
-                </div>
-                <div id='LinkedIn' className='w-10 h-10 rounded-[30%] flex justify-center bg-gray-300 items-center'>
-                    <LinkedIn />
-                </div>
-            </div>
-        </div>
-        
-        <div id='Center' className='flex-1 p-5 mb-5 sm:mb-0'>
-            <span id='Title' className='text-[18px] font-bold mb-6'> Important Links</span>
-            <ul id='List' className='flex flex-wrap m-0 p-0'>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Home</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Cart</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Man Fashion</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Woman Fashion</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Accessories</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>My Account</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Order Tracking</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Wishlist</li>
-                <li id='ListItem' className='w-[50%] sm:w-[33.33%] mb-2.5'>Terms</li>
-            </ul>
+    <footer className='mt-16 border-t border-gray-200 bg-white' id='Container'>
+      <div className='container-page grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4'>
+        <div id='Left'>
+          <span id='Logo' className='text-xl font-bold'>{STORE_NAME}</span>
+          <p id='Desc' className='mt-3 text-sm text-gray-600'>
+            Everyday fashion and accessories, delivered to your door. Pay by card or cash on delivery, and cancel any order before it ships.
+          </p>
         </div>
 
-        <div id='Right' className='flex-1 p-5'>
-            <div id='Title' className='text-[18px] font-bold mb-6'>Contact</div>
-            <div id='ContactItem' className='mb-5 flex flex-col items-start'>
-                <div><Room style={{ marginRight: "10px" }} /> Noida, UP, India - 110022</div>
-                <div><Phone style={{ marginRight: "10px" }} />+1 234 56 78</div>
-                <div><MailOutline style={{ marginRight: "10px" }} />contact@gamil.com</div>
-            </div>
-            <img id='PayementImage' className='w-[50%] sm:w-[100%]' src="https://i.ibb.co/Qfvn4z6/payment.png" alt="Payment Methods" />
+        <div>
+          <h3 className='mb-3 text-sm font-semibold uppercase tracking-wide text-gray-900'>Shop</h3>
+          <ul className='space-y-2'>
+            <li><Link to='/productlist' className={linkCls}>All products</Link></li>
+            {categories.slice(0, 5).map((c) => (
+              <li key={c._id}><Link to={`/productlist/${c.slug}`} className={linkCls}>{c.name}</Link></li>
+            ))}
+          </ul>
         </div>
-    </div>
+
+        <div id='Center'>
+          <h3 className='mb-3 text-sm font-semibold uppercase tracking-wide text-gray-900'>My account</h3>
+          <ul className='space-y-2'>
+            <li><Link to='/profile' className={linkCls}>Profile & addresses</Link></li>
+            <li><Link to='/orders' className={linkCls}>Order tracking</Link></li>
+            <li><Link to='/wishlist' className={linkCls}>Wishlist</Link></li>
+            <li><Link to='/cart' className={linkCls}>Cart</Link></li>
+          </ul>
+        </div>
+
+        <div id='Right'>
+          <h3 className='mb-3 text-sm font-semibold uppercase tracking-wide text-gray-900'>Contact</h3>
+          <ul className='space-y-2 text-sm text-gray-600'>
+            {SUPPORT_EMAIL && <li><a href={`mailto:${SUPPORT_EMAIL}`} className='hover:text-teal-700'><MailOutline fontSize='small' className='mr-2' />{SUPPORT_EMAIL}</a></li>}
+            {SUPPORT_PHONE && <li><a href={`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`} className='hover:text-teal-700'><Phone fontSize='small' className='mr-2' />{SUPPORT_PHONE}</a></li>}
+            {!SUPPORT_EMAIL && !SUPPORT_PHONE && <li>Questions about an order? Open it from <Link to='/orders' className='link'>My orders</Link>.</li>}
+          </ul>
+        </div>
+      </div>
+      <div className='border-t border-gray-100 py-4 text-center text-xs text-gray-500'>
+        © {new Date().getFullYear()} {STORE_NAME}. All rights reserved.
+      </div>
+    </footer>
   )
 }
 

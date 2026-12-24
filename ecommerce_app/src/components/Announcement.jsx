@@ -1,9 +1,17 @@
 import React from 'react'
+import { useCheckoutConfig } from '../hooks/useStoreData'
+import { formatPrice } from '../utils/format'
 
+// Shows the store's real shipping offer, as configured on the server.
 const Announcement = () => {
+  const { data, loading } = useCheckoutConfig()
+  let text = 'Secure checkout · Easy cancellations before shipping'
+  if (!loading && data.shippingFee === 0) text = 'Free shipping on every order'
+  else if (!loading && data.freeShippingThreshold > 0) text = `Free shipping on orders over ${formatPrice(data.freeShippingThreshold)}`
+
   return (
-    <div className='h-[30px] sm:h-[40px] md:h-[50px] flex items-center justify-center text-[12px] sm:text-[14px] md:text-[16px] font-bold text-white bg-green-700' id='Container'>
-      Special Deal!! We have a deal of 50% off on every item
+    <div className='flex h-9 items-center justify-center bg-teal-800 px-4 text-center text-xs font-semibold text-white sm:text-sm' id='Container'>
+      {text}
     </div>
   )
 }

@@ -1,23 +1,36 @@
 {
   "name": "ecommerce_api",
   "version": "1.0.0",
-  "description": "",
+  "description": "REST API for the e-commerce store",
   "main": "index.js",
   "scripts": {
-    "start": "nodemon"
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "test": "node --test --test-concurrency=1 tests/api.test.js",
+    "migrate": "node scripts/migrate.js",
+    "create-admin": "node scripts/createAdmin.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "crypto-js": "^4.2.0",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.4.5",
     "nodemon": "^3.1.4",
-    "react-stripe-checkout": "^2.6.3",
     "stripe": "^16.2.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

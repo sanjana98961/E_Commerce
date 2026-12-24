@@ -1,13 +1,10 @@
 import React from 'react'
-import { useLocation } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 
-
+// The old /success page only said "payment successful" without checking anything.
+// Confirmations now live at /order-confirmation/:id; this keeps old links working.
 function Success() {
-    const location = useLocation()
-    console.log({location})
-  return (
-    <div>Your payment has been successful</div>
-  )
+  return <Navigate to="/orders" replace />
 }
 
 export default Success

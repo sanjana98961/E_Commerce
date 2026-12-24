@@ -1,36 +1,27 @@
-const express = require("express")
+// Loads configuration (and .env) first; it throws if required variables are missing.
+const config = require("./config")
 const mongoose = require("mongoose")
-const dotenv= require("dotenv")
-const authRoute= require("./Router/auth")
-const userRoute = require("./Router/user")
-const productRoute= require("./Router/product")
-const cartRoute= require("./Router/cart")
-const orderRoute= require("./Router/order")
-const stripeRoute = require("./Router/stripePayement")
-const cors = require('cors');
+const app = require("./app")
+const { expireStalePayments } = require("./utils/orderService")
 
-dotenv.config();
+const start = async () => {
+    try {
+        await mongoose.connect(config.mongoUrl)
+        console.log("Connected to MongoDB")
+    } catch (err) {
+        console.error("Could not connect to MongoDB:", err.message)
+        process.exit(1)
+    }
 
-mongoose.connect(process.env.Mongo_url)
-.then(()=>{
-    console.log("Connect Successfully")})
-.catch((err)=>{
-    console.log(err)
-})
+    app.listen(config.port, () => {
+        console.log(`Ecommerce_API is running on ${config.port}`)
+        console.log(`Card payments: ${config.stripeEnabled ? "enabled" : "disabled (set STRIPE_SECRET to enable)"}`)
+    })
 
-const app= express();
+    // Release stock held by card orders that were never paid.
+    if (config.stripeEnabled) {
+        setInterval(() => expireStalePayments().catch((e) => console.error(e)), 10 * 60 * 1000).unref();
+    }
+}
 
-app.use(cors());
-app.use(express.json());
-app.use("/api/auth/", authRoute);
-app.use("/api/users/", userRoute);
-app.use("/api/products/",productRoute);
-app.use("/api/carts/", cartRoute);
-app.use("/api/orders/", orderRoute);
-app.use("/api/checkout/",stripeRoute)
-
-
-app.listen(process.env.Port || 2000, ()=>{
-    console.log(`Ecommerce_API is running on ${process.env.Port || 2000}`)
-})
-
+start();

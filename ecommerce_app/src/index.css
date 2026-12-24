@@ -9,6 +9,7 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  @apply bg-gray-50 text-gray-900;
 }
 
 code {
@@ -16,3 +17,27 @@ code {
     monospace;
 }
 
+/* Shared building blocks so every page uses the same buttons, inputs and cards. */
+@layer components {
+  .container-page { @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500 disabled:opacity-60 disabled:cursor-not-allowed; }
+  .btn-primary { @apply btn bg-teal-600 text-white hover:bg-teal-700; }
+  .btn-dark { @apply btn bg-gray-900 text-white hover:bg-black; }
+  .btn-outline { @apply btn border border-gray-300 bg-white text-gray-800 hover:bg-gray-50; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .btn-ghost { @apply btn text-gray-700 hover:bg-gray-100; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .input { @apply w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-gray-100; }
+  .input-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500/30; }
+  .label { @apply mb-1 block text-sm font-medium text-gray-700; }
+  .field-error { @apply mt-1 text-xs text-red-600; }
+  .card { @apply rounded-xl border border-gray-200 bg-white shadow-sm; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .link { @apply font-medium text-teal-700 hover:text-teal-800 hover:underline; }
+  .skeleton { @apply animate-pulse rounded bg-gray-200; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

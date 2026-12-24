@@ -1,69 +1,36 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
+import { Link } from 'react-router-dom'
 import ProductItem from './ProductItem'
-import { popularProducts } from '../dataArray'
-import { useResolvedPath } from 'react-router-dom';
-import axios from "axios"
+import { productApi } from '../api'
+import { useApi } from '../hooks/useApi'
+import { ErrorState, ProductGridSkeleton } from './ui'
 
-const Products = ({cat, filter, sort}) => {
-  
-  //fetch products or add products
-  const [products, setProducts] = useState([]);
-  // filter product based on color, size and sort
-  const [filteredProducts, setFilteredProducts] = useState([])
+// Homepage product section: featured products, or the newest ones if none are featured.
+const Products = ({ title = 'Featured products', limit = 8 }) => {
+  const { data: products, loading, error, reload } = useApi(async () => {
+    const featured = await productApi.list({ featured: 'true', limit })
+    if (featured.products.length) return featured.products
+    return (await productApi.list({ sort: 'newest', limit })).products
+  }, [limit], { initialData: [] })
 
-
-  //get product from our API, whenever category  change
-  useEffect(()=>{
-   const getProducts = async ()=>{
-      try {
-        const res = await axios.get( cat ? `https://e-commerce-backend-l06z.onrender.com/api/products?category=${cat}` : "https://e-commerce-backend-l06z.onrender.com/api/products")
-        setProducts(res.data)
-        console.log(res.data)
-      } catch (err) {
-        console.log({err})
-      }
-   };
-   getProducts();
-  }, [cat]);
- 
-    useEffect(()=>{
-      if(cat){
-        const filterItems =  products?.filter((item) => (
-          Object.entries(filter).every(([key, value]) => {
-            return Array.isArray(item[key]) ? item[key].includes(value) : item[key] === value;
-          })
-        ));
-       
-        setFilteredProducts(filterItems)
-      }
-    }, [cat, filter, products])
-
-    useEffect(()=>{
-      if(sort ==="newest"){
-       setFilteredProducts((prev)=>
-        [...prev].sort((a,b)=> a.createdAt -b.createdAt) 
-       )  
-      } else if(sort==="asc"){
-        setFilteredProducts((prev)=>
-        [...prev].sort((a,b) => a.price - b.price)
-      )
-      }else {
-        setFilteredProducts((prev)=>
-          [...prev].sort((a,b) => b.price - a.price)
-      )
-      }
-    },[sort])
-
+  if (!loading && !error && products.length === 0) return null
 
   return (
-    <div id='Container' className='p-[20] flex flex-wrap justify-between'>
-        {cat ? filteredProducts.map((item)=>(
-         <ProductItem item={item} key={item.id}/>
-        ))
-        :products.map((item)=>(
-         <ProductItem item={item} key={item.id}/>
-        ))}
-    </div>
+    <section className='container-page mt-14'>
+      <div className='mb-6 flex items-end justify-between'>
+        <h2 className='text-2xl font-bold'>{title}</h2>
+        <Link to='/productlist' className='link text-sm'>Shop all</Link>
+      </div>
+      {loading ? (
+        <ProductGridSkeleton count={limit} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : (
+        <div id='Container' className='grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4'>
+          {products.map((item) => <ProductItem item={item} key={item._id} />)}
+        </div>
+      )}
+    </section>
   )
 }
 

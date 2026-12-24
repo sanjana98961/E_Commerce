@@ -1,187 +1,114 @@
-import { Add, Remove } from "@mui/icons-material";
+import React from "react";
+import { DeleteOutline, ShoppingBagOutlined, WarningAmber } from "@mui/icons-material";
 import { useDispatch, useSelector } from "react-redux";
-import Announcement from "../components/Announcement";
-import Footer from "../components/Footer";
-import Navbar from "../components/Navbar";
-import { useEffect, useState } from "react";
-import { userRequest } from "../requestMethod";
-import { Link, useNavigate} from "react-router-dom"
-import StripeCheckout from "react-stripe-checkout";
-import { removeProduct } from "../Redux/Cartredux";
+import { Link, useNavigate } from "react-router-dom"
+import { removeFromCart, updateCartQuantity } from "../Redux/Cartredux";
+import { formatPrice, imgFallback } from "../utils/format";
+import { useCheckoutConfig } from "../hooks/useStoreData";
+import { toast } from "../components/Toast";
+import { EmptyState, QuantitySelector } from "../components/ui";
 
-const KEY = process.env.REACT_APP_STRIPE;
+const CartLine = ({ item, busy }) => {
+  const dispatch = useDispatch();
+  const p = item.product;
 
-const Cart = ({item}) => {
-  const [stripeToken, setStripeToken] = useState(null);
-  const [quantity, setQuantity] = useState(1);
-
-  const cart = useSelector((state) => state.cart);
-
-  const dispatch = useDispatch()
-  const totalItems = cart.reduce((total, item) => total + item.quantity, 0);
-
-  const totalValue = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  
-  const history = useNavigate();
-
-  const onToken = (token) => {
-    setStripeToken(token);
+  const change = async (quantity) => {
+    const result = await dispatch(updateCartQuantity({ itemId: item._id, quantity }));
+    if (updateCartQuantity.rejected.match(result)) toast.error(result.payload);
+  };
+  const remove = async () => {
+    const result = await dispatch(removeFromCart(item._id));
+    if (removeFromCart.fulfilled.match(result)) toast.success(`${p.title} removed from cart`);
+    else toast.error(result.payload);
   };
 
-  useEffect(() => {
-    const makeRequest = async () => {
-      try {
-        const res = await userRequest.post("/checkout/payment", {
-          tokenId: stripeToken.id,
-          amount: 500,
-        });
-        history.push("/success", {
-          stripeData: res.data,
-          products: cart,
-        });
-      } catch {}
-    };
-    stripeToken && makeRequest();
-  }, [stripeToken, cart.totalPrice, history]);
-
-  const handleQuantity = (type)=>{
-    if(type === "Decrease"){
-      // quantity > 1 && setQuantity(quantity - 1)
-      setQuantity(quantity> 1 ? quantity-1 : 1)
-    }else(
-      setQuantity(quantity + 1)
-    )
-   }
-
-   const handleCartRemove = (id) => {
-    dispatch(removeProduct(id));
-     // Dispatch remove action with the item's id
+  return (
+    <li className="flex gap-4 py-5">
+      <Link to={`/product/${p._id}`} className="shrink-0">
+        <img src={p.img} alt={p.title} onError={imgFallback} className="h-24 w-24 rounded-lg object-cover sm:h-28 sm:w-28" />
+      </Link>
+      <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <Link to={`/product/${p._id}`} className="font-medium hover:text-teal-700">{p.title}</Link>
+          <p className="text-sm text-gray-500">
+            {[item.size && `Size: ${item.size}`, item.color && `Colour: ${item.color}`].filter(Boolean).join(" · ")}
+          </p>
+          <p className="text-sm text-gray-700">{formatPrice(p.price)} each</p>
+          {p.stock <= 0 ? (
+            <p className="flex items-center gap-1 text-sm text-red-600"><WarningAmber fontSize="small" /> Out of stock: remove it to check out</p>
+          ) : item.exceedsStock ? (
+            <p className="flex items-center gap-1 text-sm text-red-600"><WarningAmber fontSize="small" /> Only {p.stock} in stock: lower the quantity</p>
+          ) : null}
+        </div>
+        <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
+          <QuantitySelector value={item.quantity} onChange={change} min={1} max={Math.max(item.quantity, p.stock)} disabled={busy} />
+          <p className="font-semibold">{formatPrice(item.lineTotal ?? p.price * item.quantity)}</p>
+          <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-red-600">
+            <DeleteOutline fontSize="small" /> Remove
+          </button>
+        </div>
+      </div>
+    </li>
+  );
 };
 
- 
-  return (
-    <div className="bg-white">
-      <Navbar />
-      <Announcement />
-      <div className="p-2 md:p-4">
-        <h1 className="font-bold text-center text-3xl">YOUR BAG</h1>
-        <div className="flex items-center justify-between p-2">
-        <div>
-          <span className="font-bold text-sm md:text-xl mx-2">Shopping Cart Items</span>
-        </div>
+const Cart = () => {
+  const cart = useSelector((state) => state.cart);
+  const user = useSelector((state) => state.user.currentUser);
+  const { data: checkout } = useCheckoutConfig();
+  const navigate = useNavigate();
 
-        {/* Continue Shopping Button */}
-        <Link to="/productlist">
-          <button className="p-2 font-semibold text-blue-600 cursor-pointer bg-transparent rounded-md text-xs md:text-sm">
-            CONTINUE SHOPPING
-          </button>
-        </Link>
-          {/* <div className="hidden md:flex">
-            <span className="underline cursor-pointer mx-2">Shopping Bag({totalItems})</span>
-            <span className="underline cursor-pointer mx-2">Your Wishlist (0)</span>
-          </div> */}
-          {/* <button className="p-2 font-semibold cursor-pointer bg-black text-white border-none">
-            CHECKOUT NOW
-          </button> */}
-        </div>
-        <div className="flex justify-between md:flex-row flex-col w-full"> {/* Ensures full width */}
-          <div className="flex flex-col md:flex-3 md:max-w-[70%] w-full"> {/* Adjusts the product section width */}
-            {cart?.map((product) => { 
-              return (
-                <div 
-                  className="flex flex-col md:flex-row justify-between p-2 border-b"
-                  key={product._id}
-                >
-                  <div className="flex flex-1 flex-col justify-between md:flex-row">
-                    <div className="flex flex-row items-center justify-center mt-4 md:mt-0">
-                      <img 
-                        src={product.img} 
-                        alt={product.title} 
-                        className="w-full md:w-52 object-cover" 
-                      />
-                      <div className="flex flex-col items-center justify-center mt-4 md:mt-0">
-                        <div className="flex items-center border-[4px] border-grey-500 mb-5">
-                          <Remove 
-                            style={{ cursor: "pointer" }} 
-                            onClick={() => handleQuantity("Decrease")} 
-                          />
-                          <span className="text-2xl mx-2">{product.quantity}</span>
-                          <Add 
-                            style={{ cursor: "pointer" }} 
-                            onClick={() => handleQuantity("Increase")} 
-                          />
-                        </div>
-                        <div className="text-3xl  font-light">
-                          ${product.price * product.quantity}
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div className="flex flex-col justify-around p-4">
-                      <span>
-                        <b>Product:</b> {product.title}
-                      </span>
-                      <span>
-                        <b>ID:</b> {product._id}
-                      </span>
-                      <div 
-                        className="w-5 h-5 rounded-full" 
-                        style={{ backgroundColor: product.color }} 
-                      />
-                      {/* <span>
-                        <b>Size:</b> {product.size}
-                      </span> */}
-                      <button 
-                        onClick={() => dispatch(removeProduct(product.id))} 
-                        className="py-2 border rounded-lg bg-red-500 text-white mt-2 md:mt-0"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                  
-                </div>
-              );
-            })}
-            <hr className="bg-gray-300 h-px border-none mt-4" />
-          </div>
-
-          <div className="flex-1 border border-gray-300 rounded-lg p-5 h-[75vh] max-w-[50]"> {/* Keep order summary narrower */}
-            <h1 className="font-light text-2xl">ORDER SUMMARY</h1>
-            <div className="my-7 flex justify-between">
-              <span>Subtotal</span>
-              <span>${totalValue}</span>
-            </div>
-            <div className="my-7 flex justify-between">
-              <span>Estimated Shipping</span>
-              <span>$5.90</span>
-            </div>
-            <div className="my-7 flex justify-between">
-              <span>Shipping Discount</span>
-              <span>-$5.90</span>
-            </div>
-            <div className="my-7 flex justify-between font-medium text-xl">
-              <span>Total</span>
-              <span>${totalValue}</span>
-            </div>
-            <StripeCheckout
-              name="ECommerce"
-              image="https://avatars.githubusercontent.com/u/1486366?v=4"
-              billingAddress
-              shippingAddress
-              description={`Your total is $${totalValue}`}
-              amount={totalValue * 100}
-              token={onToken}
-              stripeKey={KEY}
-            >
-              <button className="w-full p-2 bg-black text-white font-semibold">
-                CHECKOUT NOW
-              </button>
-            </StripeCheckout>
-          </div>
-        </div>  
+  if (!cart.items.length) {
+    return (
+      <div className="container-page py-10">
+        <h1 className="mb-6 text-2xl font-bold sm:text-3xl">Your cart</h1>
+        <EmptyState icon={<ShoppingBagOutlined />} title="Your cart is empty" message="Looks like you haven't added anything yet."
+          action={<Link to="/productlist" className="btn-primary">Start shopping</Link>} />
       </div>
-      <Footer />
+    );
+  }
+
+  // Guests see an estimate; the server's figure is shown once logged in.
+  const shipping = user
+    ? cart.shippingFee
+    : cart.subtotal >= checkout.freeShippingThreshold && checkout.freeShippingThreshold > 0 ? 0 : checkout.shippingFee;
+  const total = cart.subtotal + shipping;
+  const remainingForFree = checkout.freeShippingThreshold - cart.subtotal;
+
+  const goToCheckout = () => {
+    if (cart.hasStockIssues) return toast.error("Some items exceed available stock. Please update your cart first.");
+    navigate("/checkout");
+  };
+
+  return (
+    <div className="container-page py-10">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold sm:text-3xl">Your cart <span className="text-lg font-normal text-gray-500">({cart.count} {cart.count === 1 ? "item" : "items"})</span></h1>
+        <Link to="/productlist" className="link text-sm">Continue shopping</Link>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-3">
+        <ul className="card divide-y divide-gray-100 px-4 sm:px-6 lg:col-span-2">
+          {cart.items.map((item) => <CartLine key={item._id} item={item} busy={cart.loading} />)}
+        </ul>
+
+        <aside className="card h-fit space-y-4 p-6 lg:sticky lg:top-24">
+          <h2 className="text-lg font-semibold">Order summary</h2>
+          <div className="flex justify-between text-sm"><span>Subtotal</span><span>{formatPrice(cart.subtotal)}</span></div>
+          <div className="flex justify-between text-sm">
+            <span>Shipping</span>
+            <span>{shipping === 0 ? <span className="font-medium text-green-700">Free</span> : formatPrice(shipping)}</span>
+          </div>
+          {shipping > 0 && remainingForFree > 0 && (
+            <p className="rounded-lg bg-teal-50 p-3 text-xs text-teal-800">Add {formatPrice(remainingForFree)} more for free shipping.</p>
+          )}
+          <div className="flex justify-between border-t border-gray-200 pt-4 text-base font-semibold"><span>Total</span><span>{formatPrice(total)}</span></div>
+          <button type="button" onClick={goToCheckout} disabled={cart.loading} className="btn-dark w-full py-3">
+            {user ? "Proceed to checkout" : "Log in to check out"}
+          </button>
+          {!user && <p className="text-center text-xs text-gray-500">Your cart will be kept when you log in.</p>}
+        </aside>
+      </div>
     </div>
   );
 };

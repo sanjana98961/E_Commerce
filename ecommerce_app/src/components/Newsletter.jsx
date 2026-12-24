@@ -1,25 +1,52 @@
 import { Send } from '@mui/icons-material'
-import React from 'react'
+import React, { useState } from 'react'
+import { newsletterApi } from '../api'
+import { getErrorMessage } from '../requestMethod'
+import { toast } from './Toast'
+import { Spinner } from './ui'
 
 const Newsletter = () => {
+  const [email, setEmail] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return toast.error('Enter a valid email address')
+    setSending(true)
+    try {
+      const res = await newsletterApi.subscribe(email.trim())
+      toast.success(res.message)
+      setEmail('')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    } finally {
+      setSending(false)
+    }
+  }
+
   return (
-    <div id='Container' className='h-[50vh] bg-blue-100 flex p-5 justify-center items-center flex-col'>
-        <h1 id='Title' className='text-[70px] font-bold mb-4 sm:text-[50px] md:text-[60px] text-center'> News Letter</h1>
-        <div id='Desc' className='mb-[20px] text-[24px] font-[300] sm:text-[20px] text-center'> Get timely updates from your favourite products. </div>
-        <div id='Info' className='w-full max-w-[600px] h-[45px] bg-white flex justify-between items-center border-black'>
-            <input 
-              id='Input' 
-              className='flex-[8] pl-[20px] py-[10px] sm:w-full' 
-              placeholder='Your Email'
-            />
-            <button 
-              id='Button' 
-              className='h-[41px] flex-1 text-white border-[1px] bg-emerald-800'
-            >
-              <Send />
-            </button>
-        </div>
-    </div>
+    <section id='Container' className='mt-16 bg-teal-50 px-4 py-14'>
+      <div className='mx-auto max-w-2xl text-center'>
+        <h2 id='Title' className='text-3xl font-bold sm:text-4xl'>Newsletter</h2>
+        <p id='Desc' className='mt-3 text-gray-600'>Get timely updates on new arrivals and offers.</p>
+        <form onSubmit={submit} className='mx-auto mt-6 flex max-w-lg gap-2'>
+          <input
+            id='Input'
+            type='email'
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className='input flex-1'
+            placeholder='Your email'
+            aria-label='Your email'
+            required
+          />
+          <button id='Button' type='submit' className='btn-primary' disabled={sending} aria-label='Subscribe'>
+            {sending ? <Spinner className='h-4 w-4' /> : <Send fontSize='small' />}
+            <span className='hidden sm:inline'>Subscribe</span>
+          </button>
+        </form>
+      </div>
+    </section>
   )
 }
 
