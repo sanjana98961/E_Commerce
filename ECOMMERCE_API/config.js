@@ -27,6 +27,11 @@ const config = {
     freeShippingThreshold: toNumber(process.env.FREE_SHIPPING_THRESHOLD, 999),
     // Minutes a card order keeps its reserved stock while waiting for payment.
     paymentWindowMinutes: toNumber(process.env.PAYMENT_WINDOW_MINUTES, 30),
+    storeName: process.env.STORE_NAME || "ECommerce Site",
+    // Voice shopping assistant (free built-in engine, no AI service or key).
+    assistant: {
+        requestsPerMinute: toNumber(process.env.ASSISTANT_RATE_LIMIT, 20),
+    },
 };
 
 config.clientUrl = config.clientUrls[0];

@@ -37,12 +37,13 @@ const resolveOption = (options, chosen, label) => {
 
 // Returns the cart with current product data, prices and totals. Lines whose product
 // was deleted are dropped. Lines asking for more than is in stock are flagged.
-const serializeCart = async (cart) => {
+// `persist: false` is for guest carts, which only exist in the browser.
+const serializeCart = async (cart, { persist = true } = {}) => {
     await cart.populate({ path: "products.productId", select: PRODUCT_FIELDS });
 
     const before = cart.products.length;
     cart.products = cart.products.filter((line) => line.productId);
-    if (cart.products.length !== before) await cart.save();
+    if (persist && cart.products.length !== before) await cart.save();
 
     const items = cart.products.map((line) => {
         const p = line.productId;
@@ -116,4 +117,45 @@ const addToCart = async (cart, { productId, quantity = 1, size, color }, { clamp
     else cart.products.push({ productId: product._id, quantity: addQty, size: chosenSize, color: chosenColor });
 };
 
-module.exports = { getOrCreateCart, serializeCart, addToCart, computeTotals, round2, PRODUCT_FIELDS };
+const lineProductId = (line) => String(line.productId?._id || line.productId);
+
+// Sets a line's quantity, checking stock across all lines of the same product.
+const setLineQuantity = async (cart, line, quantity) => {
+    const qty = Number(quantity);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+        throw ApiError.badRequest("Quantity must be a whole number between 1 and 100");
+    }
+    const product = await Product.findById(lineProductId(line)).select("title stock");
+    if (!product) throw ApiError.notFound("This product is no longer available");
+    const otherLines = cart.products
+        .filter((l) => lineProductId(l) === lineProductId(line) && String(l._id) !== String(line._id))
+        .reduce((s, l) => s + l.quantity, 0);
+    if (otherLines + qty > product.stock) {
+        throw ApiError.conflict(`Only ${product.stock} of ${product.title} in stock`);
+    }
+    line.quantity = qty;
+};
+
+// Finds the cart lines for a product, optionally narrowed by size/colour (case-insensitive).
+const findLines = (cart, productId, { size, color } = {}) => {
+    const same = (a, b) => !b || String(a || "").toLowerCase() === String(b).toLowerCase();
+    return cart.products.filter((l) => lineProductId(l) === String(productId) && same(l.size, size) && same(l.color, color));
+};
+
+// An unsaved cart built from a guest's browser cart: [{ productId, quantity, size, color }].
+// Malformed lines are ignored; prices and stock always come from the database.
+const buildGuestCart = (items) => {
+    const valid = (Array.isArray(items) ? items : []).slice(0, 50)
+        .filter((i) => i && /^[a-f0-9]{24}$/i.test(String(i.productId)) && Number.isInteger(Number(i.quantity)) && Number(i.quantity) > 0)
+        .map((i) => ({
+            productId: String(i.productId),
+            quantity: Math.min(100, Number(i.quantity)),
+            size: typeof i.size === "string" ? i.size.slice(0, 40) : "",
+            color: typeof i.color === "string" ? i.color.slice(0, 40) : "",
+        }));
+    return new Cart({ userId: "guest", products: valid });
+};
+
+module.exports = {
+    getOrCreateCart, serializeCart, addToCart, setLineQuantity, findLines, buildGuestCart, computeTotals, round2, PRODUCT_FIELDS,
+};

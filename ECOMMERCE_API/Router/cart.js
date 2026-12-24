@@ -1,10 +1,9 @@
 const Cart = require("../models/Cart");
-const Product = require("../models/Product");
 const { verifyToken, verifyAuthorizaiton, verifyAdmin } = require("./verifyToken");
 const asyncHandler = require("../utils/asyncHandler");
 const ApiError = require("../utils/ApiError");
 const { assertObjectId } = require("../utils/validate");
-const { getOrCreateCart, serializeCart, addToCart } = require("../utils/cartService");
+const { getOrCreateCart, serializeCart, addToCart, setLineQuantity } = require("../utils/cartService");
 
 const router = require("express").Router();
 
@@ -37,17 +36,7 @@ router.patch("/me/items/:itemId", verifyToken, asyncHandler(async (req, res) => 
     const cart = await getOrCreateCart(req.user.id);
     const line = cart.products.id(req.params.itemId);
     if (!line) throw ApiError.notFound("This item is no longer in your cart");
-
-    const product = await Product.findById(line.productId).select("title stock");
-    if (!product) throw ApiError.notFound("This product is no longer available");
-    const otherLines = cart.products
-        .filter((l) => String(l.productId) === String(line.productId) && String(l._id) !== String(line._id))
-        .reduce((s, l) => s + l.quantity, 0);
-    if (otherLines + quantity > product.stock) {
-        throw ApiError.conflict(`Only ${product.stock} of ${product.title} in stock`);
-    }
-
-    line.quantity = quantity;
+    await setLineQuantity(cart, line, quantity);
     await cart.save();
     res.json(await serializeCart(cart));
 }))

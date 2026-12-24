@@ -32,7 +32,10 @@ export const moveWishlistToCart = createAsyncThunk("wishlist/moveToCart", async 
 const wishlistSlice = createSlice({
     name: "wishlist",
     initialState: { items: [], loading: false, loaded: false },
-    reducers: {},
+    reducers: {
+        // Replaces the list with one the server returned (used by the shopping assistant).
+        setWishlist: (state, action) => { state.items = action.payload; state.loaded = true; },
+    },
     extraReducers: (builder) => {
         builder
             .addCase(fetchWishlist.pending, (state) => { state.loading = true; })
@@ -44,4 +47,5 @@ const wishlistSlice = createSlice({
     },
 });
 
+export const { setWishlist } = wishlistSlice.actions;
 export default wishlistSlice.reducer;

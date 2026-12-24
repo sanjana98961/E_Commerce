@@ -1,20 +1,14 @@
-const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const User = require("../models/User");
 const { verifyToken, verifyAuthorizaiton, verifyAdmin } = require("./verifyToken");
 const asyncHandler = require("../utils/asyncHandler");
 const ApiError = require("../utils/ApiError");
-const config = require("../config");
 const { assertObjectId, toPositiveInt, escapeRegex } = require("../utils/validate");
-const { getOrCreateCart, serializeCart } = require("../utils/cartService");
-const {
-    generateOrderNumber, reserveStock, releaseStock, returnItemsToStock, createCheckoutSession, cancelOrder, syncPayment, clearCart,
-} = require("../utils/orderService");
+const { releaseStock, createCheckoutSession, cancelOrder, syncPayment } = require("../utils/orderService");
+const { placeOrder, cancelByRequester } = require("../utils/checkoutService");
 
 const router = require("express").Router();
 
-const ADDRESS_FIELDS = ["fullName", "phone", "line1", "line2", "city", "state", "postalCode", "country"];
-const CUSTOMER_CANCELLABLE = ["pending_payment", "placed", "pending", "processing"];
 // Which status an admin may move an order to from each status.
 const ADMIN_TRANSITIONS = {
     pending_payment: ["cancelled"],
@@ -26,8 +20,6 @@ const ADMIN_TRANSITIONS = {
     cancelled: [],
 };
 
-const pick = (obj = {}, keys) => Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]));
-
 // Loads an order the requester may see: their own, or any for an admin.
 const loadOrder = async (req) => {
     assertObjectId(req.params.id, "order id");
@@ -36,105 +28,10 @@ const loadOrder = async (req) => {
     return order;
 };
 
-// Picks a saved address (addressId) or validates a new one (address).
-const resolveAddress = async (user, { addressId, address, saveAddress }) => {
-    if (addressId) {
-        assertObjectId(addressId, "address id");
-        const saved = user.addresses.id(addressId);
-        if (!saved) throw ApiError.badRequest("Selected address was not found");
-        return pick(saved.toObject(), ADDRESS_FIELDS);
-    }
-    if (!address || typeof address !== "object") throw ApiError.badRequest("Please add a shipping address");
-    // Validate against the address schema on its own (a parentless subdocument would throw instead).
-    const candidate = new mongoose.Document(pick(address, ADDRESS_FIELDS), User.schema.path("addresses").schema);
-    const err = candidate.validateSync();
-    if (err) {
-        const details = Object.fromEntries(Object.entries(err.errors).map(([k, v]) => [k, v.message]));
-        throw ApiError.badRequest(Object.values(details)[0], details);
-    }
-    const clean = pick(candidate.toObject(), ADDRESS_FIELDS);
-    if (saveAddress && user.addresses.length < 10) {
-        user.addresses.push({ ...clean, isDefault: user.addresses.length === 0 });
-        await user.save();
-    }
-    return clean;
-};
-
 //CREATE  { addressId | address, saveAddress?, paymentMethod: "cod" | "card" }
 // Items, prices and totals come from the user's cart and the database, never the request.
 router.post("/", verifyToken, asyncHandler(async (req, res) => {
-    const { paymentMethod = "cod" } = req.body || {};
-    if (!["cod", "card"].includes(paymentMethod)) throw ApiError.badRequest("Choose a payment method");
-    if (paymentMethod === "card" && !config.stripeEnabled) {
-        throw ApiError.badRequest("Card payments are not available right now. Please choose Cash on Delivery.");
-    }
-
-    const user = await User.findById(req.user.id);
-    if (!user) throw ApiError.unauthorized();
-    const address = await resolveAddress(user, req.body || {});
-
-    const cart = await serializeCart(await getOrCreateCart(req.user.id));
-    if (!cart.items.length) throw ApiError.badRequest("Your cart is empty");
-    if (cart.hasStockIssues) throw ApiError.conflict("Some items in your cart exceed available stock. Please update your cart.");
-
-    const items = cart.items.map((i) => ({
-        productId: i.product._id,
-        title: i.product.title,
-        img: i.product.img,
-        price: i.product.price,
-        quantity: i.quantity,
-        size: i.size,
-        color: i.color,
-    }));
-
-    await reserveStock(items);
-
-    const isCard = paymentMethod === "card";
-    const status = isCard ? "pending_payment" : "placed";
-    let order;
-    try {
-        for (let attempt = 0; !order; attempt++) {
-            try {
-                order = await Order.create({
-                    orderNumber: generateOrderNumber(),
-                    userId: req.user.id,
-                    items,
-                    subtotal: cart.subtotal,
-                    shippingFee: cart.shippingFee,
-                    amount: cart.total,
-                    currency: config.currency,
-                    address,
-                    paymentMethod,
-                    paymentStatus: "unpaid",
-                    status,
-                    statusHistory: [{ status, note: isCard ? "Waiting for card payment" : "Order placed (Cash on Delivery)" }],
-                });
-            } catch (err) {
-                if (err.code === 11000 && err.keyPattern?.orderNumber && attempt < 4) continue; // retry on id clash
-                throw err;
-            }
-        }
-    } catch (err) {
-        await returnItemsToStock(items); // the order was never saved: give its stock back
-        throw err;
-    }
-
-    // The cart becomes the order. If a card payment is abandoned, cancelling puts the items back.
-    await clearCart(req.user.id);
-
-    let checkoutUrl = null;
-    if (isCard) {
-        try {
-            checkoutUrl = await createCheckoutSession(order, user.email);
-        } catch (err) {
-            await cancelOrder(order, { note: "Payment could not be started", by: "system", restoreCart: true });
-            if (err instanceof ApiError) throw err;
-            console.error("Stripe session failed", err);
-            throw new ApiError(502, "We couldn't start the card payment. Your cart has been restored; please try again.");
-        }
-    }
-
-    res.status(201).json({ order, checkoutUrl });
+    res.status(201).json(await placeOrder(req.user.id, req.body || {}));
 }))
 
 //MY ORDERS  ?page=&status=
@@ -220,26 +117,8 @@ router.post("/:id/pay", verifyToken, asyncHandler(async (req, res) => {
 
 //CANCEL (owner while not yet shipped, or admin)
 router.post("/:id/cancel", verifyToken, asyncHandler(async (req, res) => {
-    let order = await loadOrder(req);
-    const isOwner = order.userId === req.user.id;
-    if (order.status === "cancelled") throw ApiError.badRequest("This order is already cancelled");
-
-    // A payment may have just gone through; check before cancelling.
-    order = await syncPayment(order);
-    if (order.status === "cancelled") return res.json(order);
-
-    if (!req.user.isAdmin || isOwner) {
-        if (!CUSTOMER_CANCELLABLE.includes(order.status)) {
-            throw ApiError.badRequest("This order has already shipped and can't be cancelled");
-        }
-    }
-    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 200) : "";
-    const cancelled = await cancelOrder(order, {
-        note: reason ? `Cancelled: ${reason}` : "",
-        by: isOwner ? "customer" : "admin",
-        restoreCart: isOwner && order.status === "pending_payment",
-    });
-    res.json(cancelled);
+    const order = await loadOrder(req);
+    res.json(await cancelByRequester(order, req.user, req.body?.reason));
 }))
 
 //UPDATE STATUS (admin)  { status, note? }

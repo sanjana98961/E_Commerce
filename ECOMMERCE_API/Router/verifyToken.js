@@ -43,6 +43,16 @@ const verifyToken = async (req, res, next) => {
     }
 }
 
+// For routes open to guests: with no token, req.user is null; a token that is
+// present must be valid (so an expired session is reported, not silently ignored).
+const optionalAuth = (req, res, next) => {
+    if (!readToken(req)) {
+        req.user = null;
+        return next();
+    }
+    verifyToken(req, res, next);
+}
+
 // The user may act on their own resource (:id or :userId), or is an admin.
 const verifyAuthorizaiton = (req, res, next) => {
     verifyToken(req, res, (err) => {
@@ -61,4 +71,4 @@ const verifyAdmin = (req, res, next) => {
     })
 }
 
-module.exports = { verifyToken, verifyAuthorizaiton, verifyAdmin, signToken };
+module.exports = { verifyToken, optionalAuth, verifyAuthorizaiton, verifyAdmin, signToken };

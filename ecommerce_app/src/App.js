@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import Layout from './components/Layout';
 import { RequireAdmin, RequireAuth, GuestOnly } from './components/RouteGuards';
 import { ToastContainer, toast } from './components/Toast';
+import VoiceAssistant from './components/assistant/VoiceAssistant';
 import Home from './Pages/Home';
 import Login from './Pages/Login';
 import Product from './Pages/Product';
@@ -104,6 +105,7 @@ function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      <VoiceAssistant />
       <ToastContainer />
     </Router>
   );

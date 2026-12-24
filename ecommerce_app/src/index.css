@@ -41,3 +41,18 @@ code {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Shopping assistant: speaking equalizer and listening waveform */
+.va-eq span, .va-wave span { display: block; width: 3px; border-radius: 9999px; background: currentColor; }
+.va-eq span { animation: va-eq 0.9s ease-in-out infinite; }
+.va-eq span:nth-child(2) { animation-delay: 0.15s; }
+.va-eq span:nth-child(3) { animation-delay: 0.3s; }
+.va-eq span:nth-child(4) { animation-delay: 0.45s; }
+.va-wave span { height: 100%; animation: va-wave 1s ease-in-out infinite; transform-origin: center; }
+.va-wave span:nth-child(2) { animation-delay: 0.1s; }
+.va-wave span:nth-child(3) { animation-delay: 0.2s; }
+.va-wave span:nth-child(4) { animation-delay: 0.3s; }
+.va-wave span:nth-child(5) { animation-delay: 0.4s; }
+@keyframes va-eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+@keyframes va-wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .va-eq span, .va-wave span { animation: none; } }

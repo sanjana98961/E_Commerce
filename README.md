@@ -43,10 +43,49 @@ Cash on Delivery works with no setup. To enable card payments:
 
 An order is only marked paid after the server confirms the payment with Stripe.
 
+## Voice shopping assistant (free)
+
+A floating assistant (bottom-right on every page except admin) that shoppers can talk to or type
+to in English, Hindi (Devanagari) or Hinglish. It searches the real catalogue, refines results,
+shows product cards, manages the cart and wishlist, answers order, shipping and payment questions,
+places Cash on Delivery orders, navigates pages and logs out. Clearing the cart, placing an order
+and cancelling an order always ask for confirmation first.
+
+**Setup: none, and it costs nothing.** No paid AI, speech or text-to-speech service and no API
+key is used:
+
+- Speech to text: the browser's Web Speech API (`SpeechRecognition`). Chrome and Edge
+  support it (they send the audio to their own speech service, free and with no key), Safari partly, Firefox
+  not at all, so a text box is always available. Voice needs https or localhost.
+- Text to speech: the browser's `speechSynthesis` (Hindi voice for Devanagari replies).
+- Understanding: `ECOMMERCE_API/utils/assistant/localEngine.js`, a rule-based intent engine
+  written for this store. It normalises Hindi and Hinglish words ("joote", "जूते", "2k",
+  "do hazar", "ke andar", "sabse sasta", "doosra wala", "iska") and recognises intents: search
+  and refine, product details and comparison, cart, wishlist, orders, store info, navigation and
+  account. An NLP library such as compromise was not needed: it is English-only and would not
+  help with Hindi or Hinglish.
+
+Example phrases: "show me shoes under 2000", "2000 ke andar shoes dikhao", "जूते दिखाओ",
+"sirf black wale dikhao", "sabse sasta wala add karo", "iska price kya hai", "ek aur",
+"total kitna hua", "isko wishlist mein daal do", "wishlist se cart mein daalo",
+"मेरे ऑर्डर दिखाओ", "order kar do", "cancel my order", "open checkout", "log me out".
+
+**How it works**
+
+- `POST /api/assistant/chat` (`Router/assistant.js`) passes each message to the engine, which
+  only acts through the actions in `utils/assistant/tools.js`. They call the same services as
+  the REST API (product search, cart, wishlist, checkout, orders) and check every value, sign-in
+  and ownership on the server. Replies are built only from what those actions return.
+- Conversations are stored in the `assistantconversations` collection (deleted automatically
+  after 6 hours of inactivity). Passwords are never part of the conversation: login and sign-up
+  happen on the normal forms.
+- Limits: it understands the kinds of requests above, not open-ended chat. Anything else gets a
+  short list of example phrases.
+
 ## Tests
 
 ```bash
-cd ECOMMERCE_API && npm test   # API end-to-end tests on an in-memory MongoDB with a fake Stripe client
+cd ECOMMERCE_API && npm test   # API + assistant tests on an in-memory MongoDB (fake Stripe)
 cd ecommerce_app && npm test   # guest-cart unit tests
 ```
 

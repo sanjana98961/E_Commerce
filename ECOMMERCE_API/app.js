@@ -15,6 +15,7 @@ const orderRoute = require("./Router/order")
 const stripeRoute = require("./Router/stripePayement")
 const adminRoute = require("./Router/admin")
 const newsletterRoute = require("./Router/newsletter")
+const assistantRoute = require("./Router/assistant")
 const { notFound, errorHandler } = require("./middleware/errorHandler")
 
 const app = express();
@@ -54,6 +55,7 @@ app.use("/api/orders/", orderRoute);
 app.use("/api/checkout/", stripeRoute);
 app.use("/api/admin/", adminRoute);
 app.use("/api/newsletter/", newsletterRoute);
+app.use("/api/assistant/", assistantRoute);
 
 app.use("/api", notFound);
 app.use(errorHandler);

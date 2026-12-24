@@ -84,3 +84,10 @@ export const checkoutApi = {
 export const newsletterApi = {
   subscribe: (email) => data(publicRequest.post("newsletter", { email })),
 };
+
+export const assistantApi = {
+  status: () => data(publicRequest.get("assistant/status")),
+  // userRequest sends the token when signed in; guests are allowed too.
+  chat: (body) => data(userRequest.post("assistant/chat", body, { timeout: 90000 })),
+  reset: (conversationId) => data(userRequest.delete(`assistant/conversations/${conversationId}`)),
+};
